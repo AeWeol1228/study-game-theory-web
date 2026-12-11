@@ -1,2 +1,2 @@
-# study-graph-theory-web
-Interactive academic archive of graph-theory project
+# study-game-theory-web
+Interactive academic archive of game-theory project
