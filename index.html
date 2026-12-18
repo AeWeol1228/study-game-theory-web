@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>게임이론 포스팅 목록 (v1)</title>
 <style>
   :root {
@@ -139,6 +139,10 @@ for(const area of document.querySelectorAll('.area')){const all=[...area.querySe
 // Search jumps to a match, never hides or rearranges the original list.
 let searchKey='',matches=[],matchIndex=-1;const input=$('#desk-search'),msg=$('#desk-search-msg');function clearHit(){document.querySelector('.search-hit')?.classList.remove('search-hit')}
 $('#desk-search-form').addEventListener('submit',e=>{e.preventDefault();const q=input.value.trim().toLowerCase();clearHit();if(!q){searchKey='';matches=[];matchIndex=-1;msg.textContent='';return}if(q!==searchKey){searchKey=q;matches=[...byId.values()].filter(d=>q.split(/\s+/).every(t=>d.search.includes(t)));matchIndex=-1}if(!matches.length){msg.textContent='검색 결과 없음';return}matchIndex=(matchIndex+1)%matches.length;const c=matches[matchIndex].card;c.classList.add('search-hit');c.scrollIntoView({block:'center',behavior:'auto'});msg.textContent=`${matchIndex+1}/${matches.length} · 다시 찾으면 다음 결과`});input.addEventListener('input',()=>{clearHit();msg.textContent='';searchKey='';matchIndex=-1});
+document.addEventListener('web-reader:marks', ({detail}) => {
+  read = new Set(detail.filter(id => published.includes(id)));
+  updateRead();
+});
 function updateRead(){try{localStorage.setItem('game-theory-desk-read-v2',JSON.stringify([...read]))}catch(e){}for(const id of published)byId.get(id).readBadge.hidden=!read.has(id);for(const w of windows.values())w.readButton.textContent=read.has(w.postId)?'읽음 취소':'읽음 표시'}
 function activate(w){if(w.minimized)return;active=w.key;w.node.style.zIndex=++z;for(const v of windows.values())v.node.classList.toggle('active',v===w);refreshDock()}
 function refreshDock(){dock.replaceChildren();dock.hidden=!windows.size;if(!windows.size)return;dock.append(el('span','desk-dock-note',`열람 창 ${windows.size}`));if(windows.size>1&&!mobile())dock.append(btn('나란히',tile,'desk-dock-item','열린 창 나란히 배치'));dock.append(btn('모두 닫기',()=>{for(const w of [...windows.values()])closeWin(w)},'desk-dock-item'));for(const w of windows.values()){const d=byId.get(w.postId);dock.append(btn(`${w.minimized?'▁ ':''}${d.num} · ${d.name}`,()=>{if(w.minimized)restore(w);else if(active===w.key)minimize(w);else activate(w)},'desk-dock-item'+(w.minimized?' minimized':'')+(active===w.key?' active':''),`${d.num} ${w.minimized?'복원':active===w.key?'최소화':'앞으로 가져오기'}`))}}
@@ -160,5 +164,618 @@ function tile(){if(mobile())return;const v=viewport(),entries=[...windows.values
 window.addEventListener('resize',()=>{for(const w of windows.values())if(!w.minimized){if(mobile()||w.maximized)full(w);else place(w,rect(w))}refreshDock()});document.addEventListener('keydown',e=>{const w=windows.get(active);if(!w)return;if(e.key==='Escape'){closeWin(w);e.preventDefault()}else if(e.altKey&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)&&!mobile()&&!w.maximized){const r=rect(w);r.left+=(e.key==='ArrowRight'?20:e.key==='ArrowLeft'?-20:0);r.top+=(e.key==='ArrowDown'?20:e.key==='ArrowUp'?-20:0);place(w,r);e.preventDefault()}});updateRead();refreshDock();
 })();
 </script>
+<!-- web-reader:start -->
+<style>
+  #web-reader {display:none}
+  body.reader-active {margin:0;padding:0;max-width:none;overflow:hidden}
+  body.reader-active > :not(#web-reader) {display:none!important}
+  body.reader-active > #web-reader {display:block}
+</style>
+<div id="web-reader" data-theme="{&quot;title&quot;: &quot;게임이론&quot;, &quot;readKey&quot;: &quot;game-theory-desk-read-v2&quot;, &quot;accent&quot;: &quot;#195985&quot;, &quot;coverStart&quot;: &quot;#112f4b&quot;, &quot;coverEnd&quot;: &quot;#195775&quot;, &quot;project&quot;: &quot;game_theory&quot;}"></div>
+<template id="reader-template"><style>:host {
+  --paper: #fffefa;
+  --ink: #162d41;
+  --muted: #576b7b;
+  --line: #dce2e6;
+  --wash: #ebf3f7;
+  --ok: #23785e;
+  --pad: clamp(16px, 5vw, 32px);
+  --top: env(safe-area-inset-top, 0px);
+  --bottom: env(safe-area-inset-bottom, 0px);
+  font: 1rem/1.52 "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  letter-spacing: -.03em;
+  color-scheme: light;
+}
+:host([dark]) {
+  --paper: #11202c;
+  --ink: #e2eaf1;
+  --muted: #afc1d1;
+  --line: #344654;
+  --wash: #253c50;
+  --ok: #82d7b7;
+  --accent: #99d4ff !important;
+  color-scheme: dark;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+main, dialog { color: var(--ink); background: var(--paper) }
+main {
+  display: flex;
+  height: 100vh;
+  height: 100dvh;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+.pane { display: flex; flex-direction: column; min-width: 0; flex: 1 }
+.scroller {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 0 var(--pad) calc(18px + var(--bottom));
+  overflow-wrap: anywhere;
+}
+button, input {
+  font: inherit; color: inherit; letter-spacing: inherit;
+  padding: 0; border: 0; background: none; text-align: left;
+}
+button { min-height: 44px; min-width: 44px; cursor: pointer; touch-action: manipulation }
+button:disabled { color: var(--muted); cursor: default }
+button:active { opacity: .65 }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+svg { flex: none }
+header, footer, .tools, .brand, .action, .row, .tabs, .resume, .setting {
+  display: flex; align-items: center;
+}
+header, footer {
+  justify-content: space-between; flex: none; gap: 6px;
+  padding: calc(7px + var(--top)) var(--pad) 6px;
+  border-bottom: 1px solid var(--line);
+}
+header small { color: var(--muted); text-align: center }
+.brand { gap: 9px; font-weight: 800; font-size: 1.3rem; letter-spacing: -.055em; overflow-wrap: anywhere }
+.tools { gap: 6px }
+.action { justify-content: center; gap: 6px; font-size: .94rem; font-weight: 600; white-space: nowrap }
+.hero {
+  margin: 14px -4px 12px; border-radius: 16px; position: relative; overflow: hidden;
+  background: linear-gradient(118deg, var(--coverStart), var(--coverEnd));
+  color: white; padding: 22px; isolation: isolate;
+}
+.hero svg { position: absolute; right: -6px; top: 50%; transform: translateY(-50%); width: 47%; z-index: -1 }
+.hero h1 {
+  font: 700 1.56rem/1.36 "Noto Serif KR", Batang, serif;
+  letter-spacing: -.055em; margin: 13px 0 19px; max-width: 60%; word-break: keep-all; text-wrap: balance;
+}
+.kicker { font-size: .78rem; font-weight: 600; letter-spacing: .045em; color: #ffdc99 }
+.dates { color: #dbe6eb; font: .94rem Georgia, serif; letter-spacing: .075em }
+.tabs { gap: 18px; border-bottom: 1px solid var(--line) }
+.tabs button { font-size: .94rem; color: var(--muted); border-bottom: 3px solid transparent }
+.tabs [aria-pressed=true] { color: var(--accent); font-weight: 700; border-color: var(--accent) }
+.tabs small { margin-left: auto; color: var(--ok) }
+.row {
+  gap: 12px; width: 100%; min-height: 86px;
+  border-bottom: 1px solid var(--line); padding: 15px 0; line-height: 1.45;
+}
+.row[aria-current=true] { background: var(--wash) }
+.txt { flex: 1; min-width: 0; overflow-wrap: anywhere; word-break: keep-all }
+.txt b { font-weight: 650 }
+.row small { display: block; font-size: .83rem; letter-spacing: 0; color: var(--muted); margin-top: 5px }
+.no { font: italic 1.18rem "Times New Roman", serif; color: var(--accent); letter-spacing: 0; min-width: 24px }
+.row > svg { color: var(--muted) }
+.done { color: var(--ok) }
+.resume {
+  background: var(--wash); border-radius: 10px; padding: 10px 12px;
+  color: var(--accent); width: 100%; gap: 9px; font-size: .88rem; margin-bottom: 8px;
+}
+.resume .txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+input { width: 100%; border: 1px solid var(--muted); padding: 12px; border-radius: 10px; margin-top: 16px }
+.toc { font-size: 1rem; color: var(--accent); margin: 26px 0 0; word-break: keep-all }
+.toc ~ .row { min-height: 62px }
+.summary { color: var(--muted); font-size: .875rem }
+footer {
+  border: 0; border-top: 1px solid var(--line); padding-block: 6px calc(6px + var(--bottom));
+  color: var(--accent);
+}
+footer button:disabled { opacity: .5 }
+.mark { background: var(--wash); border-radius: 9px; padding: 0 14px }
+.cap { font-size: .83rem; color: var(--accent); font-weight: 600; margin-top: 22px }
+article {
+  font-size: var(--size, clamp(1rem, 4.35vw, 1.1875rem));
+  line-height: 1.85; letter-spacing: -.02em; overflow-wrap: anywhere;
+}
+.paper { max-width: 740px; margin-inline: auto }
+article h1 {
+  font: 700 1.47em/1.45 "Noto Serif KR", Batang, serif;
+  letter-spacing: -.05em; word-break: keep-all; margin: 11px 0 24px; text-wrap: balance;
+}
+article h1 span { display: block; font: 500 .67em/1.55 "Noto Sans KR", sans-serif; color: var(--muted); margin-top: 8px }
+article h2 { font-size: 1.17em; color: var(--accent); border-top: 1px solid var(--line); padding-top: 20px; margin: 23px 0 11px }
+article h3 { font-size: 1.05em; line-height: 1.55; word-break: keep-all; margin: 12px 0 }
+article p { margin: 0 0 1em }
+article blockquote { border-left: 3px solid var(--accent); margin-inline: 0; padding-left: 14px }
+article a { color: var(--accent) }
+article img { display: block; max-width: 100%; height: auto; cursor: zoom-in }
+article table, .math-display, article pre {
+  display: block; overflow-x: auto; max-width: 100%; padding: 10px 0; overscroll-behavior-x: contain;
+}
+article table { border-collapse: collapse; font-size: .92em }
+article td, article th { border: 1px solid var(--line); padding: 6px 10px; word-break: keep-all; overflow-wrap: normal }
+article th, article pre { background: var(--wash) }
+.math-display { text-align: center }
+.math-inline { display: inline-block; max-width: 100%; overflow: auto; vertical-align: middle }
+mjx-container { display: inline-block; max-width: none }
+mjx-container svg { overflow: visible }
+progress { border: none; height: 3px; width: 100%; flex: none; accent-color: var(--accent) }
+progress::-webkit-progress-bar { background: var(--line) }
+progress::-webkit-progress-value { background: var(--accent) }
+dialog { border: none; border-radius: 18px; width: min(92vw, 390px); padding: 16px 22px; max-height: 85dvh }
+dialog::backdrop { background: #06142188 }
+.setting { justify-content: space-between; min-height: 58px; gap: 8px }
+.setting + .setting { border-top: 1px solid var(--line) }
+.setting button { background: var(--wash); border-radius: 10px; text-align: center; padding-inline: 11px }
+#zoom { width: fit-content; overflow: auto }
+#zoom img { display: block; min-width: min(70vw, 600px) }
+#zoom button { position: sticky; top: 0; left: 0; background: var(--paper) }
+@media (max-width: 365px) {
+  :host { --pad: 14px }
+  .hero { padding: 18px }
+  .hero h1 { font-size: 1.38rem }
+  .row { gap: 7px }
+  .txt b, .action { font-size: .9rem }
+  .tabs { gap: 12px }
+  .mark { padding: 0 9px }
+}
+@media (min-width: 480px) and (max-width: 767px) {
+  .hero svg { width: 175px; right: 5% }
+}
+@media (max-width: 767px), (max-height: 499px) {
+  main.open #library, main:not(.open) #reader { display: none }
+}
+@media (min-width: 768px) and (min-height: 500px) {
+  #library { flex: 0 0 40%; --pad: 16px; border-right: 1px solid var(--line) }
+  #library .hero { padding: 18px }
+  #library .hero h1 { font-size: 1.4rem }
+  #library .row { gap: 8px; font-size: .94rem }
+  #reader { --pad: 25px }
+  #reader .back { display: none }
+  #reader article { font-size: var(--size, 1.1rem) }
+}
+@media (max-height: 499px) {
+  header { padding-block: var(--top) 0 }
+  footer { padding-block: 0 var(--bottom) }
+  .hero { padding: 14px 18px }
+  .hero h1 { margin: 6px 0; font-size: 1.25rem }
+  .hero svg { width: 120px; right: 4% }
+}
+</style><template id="art"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 192" fill="none" aria-hidden="true">
+<defs>
+<pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse">
+<circle cx="4" cy="4" r=".8" fill="#b7d4e4" opacity=".38"/>
+</pattern>
+</defs>
+<rect width="160" height="192" fill="url(#dots)"/>
+<g stroke="#a8c6d6" stroke-width="1.3">
+<path d="M15 100L69 54 126 22M69 54L126 80M15 100L69 141 126 117M69 141L126 169"/>
+<path stroke="#ffce82" stroke-width="2.4" d="M15 100L69 54 126 80"/>
+<g fill="#164361">
+<circle cx="126" cy="22" r="5"/>
+<circle cx="69" cy="141" r="6"/>
+<circle cx="126" cy="117" r="5"/>
+<circle cx="126" cy="169" r="5"/>
+</g>
+<g fill="#ffcf85" stroke="#ffcf85">
+<circle cx="15" cy="100" r="5"/>
+<circle cx="69" cy="54" r="6"/>
+<circle cx="126" cy="80" r="6"/>
+<circle cx="126" cy="80" r="13" fill="none" opacity=".6"/>
+</g>
+</g>
+</svg>
+</template><main>
+  <div class="pane" id="library" aria-label="글 목록" role="region">
+    <header></header>
+    <div class="scroller" tabindex="-1"></div>
+  </div>
+  <div class="pane" id="reader" role="region" aria-label="본문">
+    <header>
+      <button class="action back" data-action="back" data-icon="left">목록</button>
+      <small></small>
+      <button class="action" data-action="settings" aria-label="글자 크기와 화면 설정">가<span style="font-size:1.25rem">가</span></button>
+    </header>
+    <progress value="0" max="1" aria-label="읽은 위치"></progress>
+    <div class="scroller" tabindex="-1">
+      <div class="paper">
+        <div class="cap"></div>
+        <article></article>
+      </div>
+    </div>
+    <footer>
+      <button class="action" data-icon="left" data-action="prev">이전 글</button>
+      <button class="action mark" data-action="mark">읽음 표시</button>
+      <button class="action" data-action="next">다음 글</button>
+    </footer>
+  </div>
+</main>
+<dialog id="settings" aria-label="읽기 설정">
+  <div class="setting"><strong>읽기 설정</strong><button data-action="close">완료</button></div>
+  <div class="setting">글자 크기
+    <div class="tools">
+      <button data-action="smaller" aria-label="글자 작게">−</button>
+      <output id="size"></output>
+      <button data-action="larger" aria-label="글자 크게">＋</button>
+    </div>
+  </div>
+  <div class="setting">어두운 화면<button data-action="dark" role="switch"></button></div>
+  <div class="setting"><button data-action="reset">기본 설정 복원</button></div>
+</dialog>
+<dialog id="zoom" aria-label="그림 확대"><button data-action="close">닫기</button><div></div></dialog>
+</template>
+<script>(() => {
+  'use strict';
+  const host = document.getElementById('web-reader');
+  const theme = JSON.parse(host.dataset.theme);
+  const compact = matchMedia('(max-width: 1023px)');
+  const split = matchMedia('(min-width: 768px) and (min-height: 500px)');
+  const root = host.attachShadow({mode: 'open'});
+  const $ = selector => root.querySelector(selector);
+  const action = name => $('[data-action="' + name + '"]');
+  const pad = n => String(n).padStart(2, '0');
+  const esc = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  const icons = {
+    search: '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
+    menu: '<path d="M8 5h13M8 12h13M8 19h13M3 5h.4M3 12h.4M3 19h.4"/>',
+    left: '<path d="m15 5-7 7 7 7"/>',
+    right: '<path d="m9 5 7 7-7 7"/>',
+    logo: '<path d="M3 5q4-2 9 1 5-3 9-1v15q-4-2-9 1-5-3-9-1zM12 6v15"/>'
+  };
+  function icon(name, size = 19) {
+    return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`;
+  }
+  const prefix = 'web-reader:' + theme.project + ':';
+  const readKey = theme.readKey || prefix + 'read';
+  function load(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+    catch { return fallback; }
+  }
+  function save(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); }
+    catch { /* Private browsing can disable storage. Keep this session usable. */ }
+  }
+
+  // The public outline is the only source of metadata, including planned titles.
+  function outline() {
+    const content = JSON.parse(document.getElementById('desk-content').textContent);
+    const pick = (node, selector) => node.querySelector(selector)?.textContent.trim() || '';
+    const plain = node => [...node.childNodes].filter(n => n.nodeType === 3)
+      .map(n => n.data).join(' ').trim();
+    return [...document.querySelectorAll('section.area')].map((area, index) => {
+      const season = pick(area.closest('.season') || area, '.seasontitle');
+      const posts = [...area.querySelectorAll('article.post')].map(card => {
+        const name = plain(card.querySelector('h3'));
+        return {
+          id: card.id, number: Number(card.id.slice(5)), name, index,
+          title: pick(card, '.postsub').replace(/^—\s*/, '') || name,
+          year: pick(card, '.year'), html: content[card.id]?.html,
+          search: (card.id + ' ' + card.textContent).toLowerCase()
+        };
+      });
+      return {
+        id: area.id, index, season, title: plain(area.querySelector('h2')),
+        episode: pick(area, '.epnum'), dates: pick(area, '.areayear').replace(/[()]/g, '').split('·')[0].replace('~', ' — '),
+        posts, published: posts.filter(p => p.html)
+      };
+    });
+  }
+
+  let areas, posts, published, byId, library, pane, book, state, current;
+  let done = new Set(), timer, anchor, restoring = false;
+  const preferences = load(prefix + 'preferences', {});
+  const positions = load(prefix + 'positions', {});
+  let last = load(prefix + 'last', null);
+  const size = () => Math.round(parseFloat(getComputedStyle(book).fontSize));
+  const byHash = () => areas.find(a => '#' + a.id === location.hash);
+  const home = index => ({view: 'home', index, all: !areas[index].published.length, query: '', scroll: 0});
+
+  function listRow(p) {
+    const badge = !p.html ? '<span class="summary">예정</span>' :
+      done.has(p.id) ? '<span class="done" aria-label="읽음">✓</span>' : icon('right', 17);
+    return `<button class="row" data-post="${p.id}" ${p.html ? '' : 'disabled'}>
+      <span class="no">${pad(p.number)}</span>
+      <span class="txt"><b>${esc(p.title)}</b><small>${esc([p.name, p.year].filter(Boolean).join(' · '))}</small></span>
+      ${badge}</button>`;
+  }
+
+  function renderHome() {
+    const a = areas[state.index];
+    const recent = byId.get(last);
+    const resume = recent && positions[last]?.ratio > 0 && positions[last].ratio < .99 ?
+      `<button class="resume" data-post="${last}"><b>이어 읽기</b>
+       <span class="txt">${esc(recent.title)}</span>${Math.round(positions[last].ratio * 100)}% ${icon('right', 15)}</button>` : '';
+    $('#library header').innerHTML = `<div class="brand">${icon('logo', 24)}${esc(theme.title)}</div>
+      <div class="tools"><button class="action" aria-label="검색" data-action="search">${icon('search', 22)}</button>
+      <button class="action" data-action="toc">${icon('menu')}목차</button></div>`;
+    library.innerHTML = `<div class="hero">
+      <div class="kicker">${esc([a.season.split(':')[0], a.episode].filter(Boolean).join('　/　'))}</div>
+      <h1>${esc(a.title)}</h1><div class="dates">${esc(a.dates)}</div></div>
+      ${resume}<div class="tabs">
+      <button aria-pressed="${!state.all}" data-action="published">발행 글 ${a.published.length}</button>
+      <button aria-pressed="${state.all}" data-action="all">전체 ${a.posts.length}</button>
+      <small>${a.published.filter(p => done.has(p.id)).length}편 읽음</small></div>
+      ${(state.all ? a.posts : a.published).map(listRow).join('') || '<p>아직 발행된 글이 없습니다.</p>'}`;
+    $('.hero').prepend($('#art').content.cloneNode(true));
+  }
+
+  function renderResults() {
+    const terms = state.query.toLowerCase().trim().split(/\s+/);
+    const found = posts.filter(p => terms.every(t => p.search.includes(t)));
+    $('#results').innerHTML = `<p class="summary" role="status">검색 결과 ${found.length}편</p>` + found.map(listRow).join('');
+  }
+
+  function renderLibrary() {
+    if (state.view === 'home') {
+      renderHome();
+    } else {
+      const search = state.view === 'search';
+      $('#library header').innerHTML = `<button class="action" data-action="home">${icon('left', 17)}목록</button>
+        <strong>${search ? '전체 검색' : '전체 목차'}</strong><small>${posts.length}편</small>`;
+      if (search) {
+        library.innerHTML = '<input type="search" aria-label="전체 검색" placeholder="학자, 이론, 글 번호 검색"><div id="results"></div>';
+        $('input').value = state.query;
+        renderResults();
+      } else {
+        library.innerHTML = areas.map((a, i) =>
+          (areas[i-1]?.season !== a.season ? `<h2 class="toc">${esc(a.season)}</h2>` : '') +
+          `<button class="row" data-area="${i}"><span class="txt">${esc(a.title)}</span>
+          <span class="summary" aria-label="발행 ${a.published.length}편, 전체 ${a.posts.length}편">${a.published.length} / ${a.posts.length}</span>${icon('right', 16)}</button>`
+        ).join('');
+      }
+    }
+    library.scrollTop = state.scroll;
+    highlight();
+  }
+  function highlight() {
+    $('#library [aria-current]')?.removeAttribute('aria-current');
+    if (current && split.matches) {
+      $('.row[data-post="' + current.id + '"]')?.setAttribute('aria-current', 'true');
+    }
+  }
+
+  // Keep a paragraph and a fractional offset so type changes don't lose the line of reading.
+  function position() {
+    const range = pane.scrollHeight - pane.clientHeight;
+    const ratio = range > 0 ? pane.scrollTop / range : 0;
+    const top = pane.getBoundingClientRect().top;
+    const index = [...book.children].findIndex(el => el.getBoundingClientRect().bottom > top);
+    const rect = book.children[index]?.getBoundingClientRect();
+    return {ratio, index, offset: rect ? (top - rect.top) / Math.max(1, rect.height) : 0};
+  }
+  function persist() {
+    clearTimeout(timer);
+    save(prefix + 'positions', positions);
+    save(prefix + 'last', last);
+  }
+  function updateProgress() {
+    $('progress').value = pane.scrollTop / Math.max(1, pane.scrollHeight - pane.clientHeight);
+  }
+  function onScroll() {
+    if (!current || !pane.clientHeight || restoring) return;
+    updateProgress();
+    anchor = positions[current.id] = position();
+    last = current.id;
+    clearTimeout(timer);
+    timer = setTimeout(persist, 220);
+  }
+  function restore() {
+    if (!current || !pane.clientHeight) return;
+    restoring = true;
+    const rect = book.children[anchor?.index]?.getBoundingClientRect();
+    if (rect && anchor.ratio > 0 && anchor.ratio < .999) {
+      pane.scrollTop += rect.top - pane.getBoundingClientRect().top + rect.height * anchor.offset;
+    } else {
+      pane.scrollTop = (anchor?.ratio || 0) * (pane.scrollHeight - pane.clientHeight);
+    }
+    updateProgress();
+    requestAnimationFrame(() => { restoring = false; });
+  }
+
+  function renderMark() {
+    if (!current) return;
+    const marked = done.has(current.id);
+    action('mark').textContent = marked ? '✓ 읽음' : '읽음 표시';
+    action('mark').setAttribute('aria-pressed', marked);
+    action('mark').setAttribute('aria-label', marked ? '읽음 취소' : '읽음 표시');
+  }
+  function renderBook(p) {
+    if (!p) {
+      book.textContent = '아직 발행된 글이 없습니다.';
+      $('footer').hidden = true;
+      return;
+    }
+    if (current !== p) {
+      current = p;
+      anchor = positions[p.id];
+      const index = published.indexOf(p);
+      $('#reader small').textContent = areas[p.index].episode + '　·　' + pad(p.number);
+      $('.cap').textContent = [p.name, p.year].filter(Boolean).join('　·　');
+      book.innerHTML = p.html;
+      const title = $('article h1');
+      if (title?.childElementCount === 0 && title.textContent.includes(' — ')) {
+        const [first, ...rest] = title.textContent.split(' — ');
+        title.textContent = first;
+        const sub = document.createElement('span');
+        sub.textContent = rest.join(' — ');
+        title.append(sub);
+      }
+      for (const img of book.querySelectorAll('img')) {
+        img.tabIndex = 0;
+        img.setAttribute('role', 'button');
+        img.setAttribute('aria-label', (img.alt || '그림') + ' 확대');
+      }
+      action('prev').disabled = index === 0;
+      action('next').disabled = index === published.length - 1;
+    }
+    renderMark();
+    highlight();
+    restore();
+  }
+  function render() {
+    $('main').classList.toggle('open', Boolean(state.post));
+    action('back').innerHTML = icon('left', 17) + (state.view === 'search' ? '검색' : '목록');
+    renderLibrary();
+    if (state.post || split.matches) {
+      renderBook(byId.get(state.post) || current || byId.get(last) || published[0]);
+    }
+  }
+  function remember() {
+    if (library.clientHeight) state.scroll = library.scrollTop;
+    history.replaceState({reader: state}, '');
+  }
+  function navigate(next, push = false) {
+    remember();
+    state = next;
+    if (push) history.pushState({reader: state}, '');
+    else history.replaceState({reader: state}, '');
+    render();
+    if (state.post) pane.focus({preventScroll: true});
+    else if (state.view === 'search') $('input').focus();
+    else library.focus({preventScroll: true});
+  }
+  function openPost(id) {
+    if (!byId.has(id)) return;
+    const push = !split.matches && !state.post;
+    navigate({...state, post: id, scroll: library.clientHeight ? library.scrollTop : state.scroll, pushed: push || state.pushed}, push);
+  }
+  function back() {
+    if (state.pushed) history.back();
+    else navigate({...state, post: null});
+  }
+  function applyPreferences() {
+    host.toggleAttribute('dark', !!preferences.dark);
+    if (preferences.size) host.style.setProperty('--size', preferences.size / 16 + 'rem');
+    else host.style.removeProperty('--size');
+    const px = size();
+    $('#size').textContent = px + 'px';
+    action('smaller').disabled = px <= 15;
+    action('larger').disabled = px >= 25;
+    action('dark').textContent = preferences.dark ? '켜짐' : '꺼짐';
+    action('dark').setAttribute('aria-checked', !!preferences.dark);
+    restore();
+  }
+  function zoom(img) {
+    const copy = new Image();
+    copy.src = img.src;
+    copy.alt = img.alt;
+    $('#zoom div').replaceChildren(copy);
+    $('#zoom').showModal();
+  }
+  function onClick(event) {
+    if (event.target.matches('article img')) return zoom(event.target);
+    const b = event.target.closest('button');
+    if (!b || b.disabled) return;
+    const {action: key, post, area} = b.dataset;
+    if (post) return openPost(post);
+    if (area !== undefined) {
+      const next = home(Number(area));
+      if (split.matches) next.post = areas[area].published[0]?.id;
+      return navigate(next);
+    }
+    switch (key) {
+      case 'back': return back();
+      case 'home': return navigate({...state, view: 'home', scroll: 0});
+      case 'search': case 'toc':
+        return navigate({...state, view: key, query: '', scroll: 0});
+      case 'all': case 'published':
+        return navigate({...state, all: key === 'all', scroll: 0});
+      case 'prev': case 'next': {
+        const p = published[published.indexOf(current) + (key === 'prev' ? -1 : 1)];
+        if (p) openPost(p.id);
+        return;
+      }
+      case 'mark':
+        if (done.has(current.id)) done.delete(current.id);
+        else done.add(current.id);
+        save(readKey, [...done]);
+        document.dispatchEvent(new CustomEvent('web-reader:marks', {detail: [...done]}));
+        remember();
+        renderLibrary();
+        renderMark();
+        return;
+      case 'settings': applyPreferences(); return $('#settings').showModal();
+      case 'close': return b.closest('dialog').close();
+      case 'reset': delete preferences.size; preferences.dark = false; break;
+      case 'dark': preferences.dark = !preferences.dark; break;
+      case 'smaller': case 'larger':
+        preferences.size = Math.max(15, Math.min(25, size() + (key === 'larger' ? 2 : -2)));
+        break;
+      default: return;
+    }
+    save(prefix + 'preferences', preferences);
+    applyPreferences();
+  }
+
+  function mount() {
+    areas = outline();
+    posts = areas.flatMap(a => a.posts);
+    published = posts.filter(p => p.html);
+    byId = new Map(published.map(p => [p.id, p]));
+    root.append(document.getElementById('reader-template').content.cloneNode(true));
+    for (const name of ['accent', 'coverStart', 'coverEnd']) host.style.setProperty('--' + name, theme[name]);
+    library = $('#library .scroller');
+    pane = $('#reader .scroller');
+    book = $('article');
+    for (const b of root.querySelectorAll('[data-icon]')) b.insertAdjacentHTML('afterbegin', icon('left', 17));
+    action('next').insertAdjacentHTML('beforeend', icon('right', 17));
+    root.addEventListener('click', onClick);
+    root.addEventListener('input', e => {
+      if (!e.target.matches('input')) return;
+      state.query = e.target.value;
+      renderResults();
+      highlight();
+    });
+    root.addEventListener('keydown', e => {
+      if (e.target.matches('article img') && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        zoom(e.target);
+      }
+      if (e.key === 'Escape' && !$('dialog[open]') && state.post && !split.matches) back();
+    });
+    pane.addEventListener('scroll', onScroll, {passive: true});
+    const resize = new ResizeObserver(restore);
+    resize.observe(book);
+    resize.observe(pane);
+    window.addEventListener('pagehide', persist);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
+    split.addEventListener('change', () => { if (compact.matches) render(); });
+    window.addEventListener('popstate', () => {
+      if (!compact.matches) return;
+      state = history.state?.reader || home(byHash()?.index || 0);
+      render();
+    });
+  }
+
+  function switchLayout() {
+    if (!compact.matches) {
+      root.querySelectorAll('dialog[open]').forEach(d => d.close());
+      document.body.classList.remove('reader-active');
+      return;
+    }
+    if (!library) mount();
+    if (!posts.length) return;
+    const ids = load(readKey, [...done]);
+    if (Array.isArray(ids)) done = new Set(ids.filter(id => byId.has(id)));
+    const saved = history.state?.reader;
+    state = saved && areas[saved.index] && (!saved.post || byId.has(saved.post))
+      ? saved : home(byHash()?.index ?? byId.get(last)?.index ?? 0);
+    render();
+    document.body.classList.add('reader-active');
+    applyPreferences();
+    library.scrollTop = state.scroll;
+  }
+  compact.addEventListener('change', switchLayout);
+  switchLayout();
+})();
+</script>
+<!-- web-reader:end -->
 </body>
 </html>
